@@ -6,7 +6,7 @@ from __future__ import annotations
 import os
 import uuid
 from typing import Dict, Optional, Any
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, Body
 from fastapi.responses import HTMLResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
@@ -48,6 +48,8 @@ class ResetRequest(BaseModel):
     seed: Optional[int] = None
     session_id: Optional[str] = None
 
+    model_config = {"extra": "ignore"}
+
 
 class ResetResponse(BaseModel):
     session_id: str
@@ -59,6 +61,8 @@ class ResetResponse(BaseModel):
 class StepRequest(BaseModel):
     session_id: str
     action: Action
+
+    model_config = {"extra": "ignore"}
 
 
 class StepResponse(BaseModel):
@@ -76,14 +80,30 @@ class GradeResponse(BaseModel):
 # ── OpenEnv core endpoints ───────────────────────────────────────────────────
 
 @app.post("/reset", response_model=ResetResponse)
-def reset(req: ResetRequest):
-    """Reset the environment and start a new episode."""
-    task_id = req.task_id or _DEFAULT_TASK
+async def reset(request: Request):
+    """Reset the environment and start a new episode.
+    Accepts: JSON body, empty body, or no body at all.
+    """
+    # Safely parse body — works even if body is empty, null, or missing
+    task_id = _DEFAULT_TASK
+    seed = None
+    session_id = None
+
+    try:
+        body_bytes = await request.body()
+        if body_bytes and body_bytes.strip() not in (b"", b"null", b"{}"):
+            body = await request.json()
+            task_id    = body.get("task_id", _DEFAULT_TASK) or _DEFAULT_TASK
+            seed       = body.get("seed", None)
+            session_id = body.get("session_id", None)
+    except Exception:
+        pass  # empty / malformed body → use defaults
+
     if task_id not in _VALID_TASKS:
         raise HTTPException(400, f"Invalid task_id. Choose from: {_VALID_TASKS}")
 
-    session_id = req.session_id or str(uuid.uuid4())
-    env = IntersectionEnv(task_id=task_id, seed=req.seed)
+    session_id = session_id or str(uuid.uuid4())
+    env = IntersectionEnv(task_id=task_id, seed=seed)
     obs = env.reset()
     _sessions[session_id] = env
 
@@ -96,15 +116,34 @@ def reset(req: ResetRequest):
 
 
 @app.post("/step", response_model=StepResponse)
-def step(req: StepRequest):
-    """Take an action in the environment."""
-    env = _get_env(req.session_id)
+async def step(request: Request):
+    """Take an action in the environment.
+    Accepts JSON body with session_id and action fields.
+    """
+    try:
+        body = await request.json()
+    except Exception:
+        raise HTTPException(422, "Invalid JSON body. Required: {session_id, action}")
+
+    session_id = body.get("session_id")
+    action_data = body.get("action")
+
+    if not session_id:
+        raise HTTPException(422, "Missing field: session_id")
+    if not action_data:
+        raise HTTPException(422, "Missing field: action")
+
+    env = _get_env(session_id)
     if env._done:
         raise HTTPException(400, "Episode is done. Call /reset to start a new episode.")
+
     try:
-        obs, reward, done, info = env.step(req.action)
+        from app.models import Action as ActionModel
+        action_obj = ActionModel(**action_data)
+        obs, reward, done, info = env.step(action_obj)
     except Exception as e:
         raise HTTPException(422, str(e))
+
     return StepResponse(observation=obs, reward=reward, done=done, info=info)
 
 
