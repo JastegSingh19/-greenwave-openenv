@@ -1,0 +1,1364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GreenWave — Emergency Intersection AI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow+Condensed:wght@300;400;600;700;900&family=Barlow:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #080c0f;
+    --bg2: #0d1318;
+    --bg3: #131c22;
+    --panel: #0f171e;
+    --border: #1e2d38;
+    --border2: #243544;
+    --green: #00e676;
+    --green-dim: #1a4a2e;
+    --red: #ff1744;
+    --red-dim: #3d0a14;
+    --yellow: #ffd600;
+    --yellow-dim: #3d3200;
+    --amber: #ff6d00;
+    --cyan: #00e5ff;
+    --cyan-dim: #003d4a;
+    --white: #e8f0f5;
+    --muted: #4a6070;
+    --ev-color: #ff4081;
+    --ev-glow: rgba(255, 64, 129, 0.3);
+    --mono: 'Share Tech Mono', monospace;
+    --display: 'Barlow Condensed', sans-serif;
+    --body: 'Barlow', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--white);
+    font-family: var(--body);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Scanline overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.03) 2px,
+      rgba(0,0,0,0.03) 4px
+    );
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  /* ── HEADER ────────────────────────────────────────────── */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 32px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg2);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .logo-mark {
+    width: 42px;
+    height: 42px;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .logo-ring {
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    border: 2px solid var(--green);
+    position: absolute;
+    animation: pulse-ring 2s infinite;
+  }
+
+  @keyframes pulse-ring {
+    0% { box-shadow: 0 0 0 0 rgba(0,230,118,0.4); }
+    70% { box-shadow: 0 0 0 12px rgba(0,230,118,0); }
+    100% { box-shadow: 0 0 0 0 rgba(0,230,118,0); }
+  }
+
+  .logo-inner {
+    width: 22px;
+    height: 22px;
+    background: var(--green);
+    border-radius: 50%;
+    position: relative;
+    z-index: 1;
+  }
+
+  .logo-text h1 {
+    font-family: var(--display);
+    font-weight: 900;
+    font-size: 22px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--green);
+    line-height: 1;
+  }
+
+  .logo-text p {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  .header-status {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+  }
+
+  .status-chip {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 1px;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--green);
+    animation: blink 1.5s infinite;
+  }
+
+  .dot.red { background: var(--red); }
+
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  /* ── MAIN LAYOUT ─────────────────────────────────────────── */
+  .layout {
+    display: grid;
+    grid-template-columns: 320px 1fr 300px;
+    grid-template-rows: auto 1fr;
+    gap: 0;
+    min-height: calc(100vh - 73px);
+  }
+
+  /* ── LEFT PANEL ─────────────────────────────────────────── */
+  .left-panel {
+    border-right: 1px solid var(--border);
+    background: var(--panel);
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .panel-section {
+    padding: 20px 24px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .section-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 16px;
+  }
+
+  /* Task selector */
+  .task-tabs {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .task-tab {
+    border: 1px solid var(--border2);
+    border-radius: 4px;
+    padding: 12px 14px;
+    cursor: pointer;
+    transition: all 0.15s;
+    background: var(--bg3);
+  }
+
+  .task-tab:hover { border-color: var(--cyan); }
+  .task-tab.active { border-color: var(--green); background: rgba(0,230,118,0.05); }
+
+  .task-tab-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 4px;
+  }
+
+  .task-tab-name {
+    font-family: var(--display);
+    font-weight: 700;
+    font-size: 14px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  .diff-badge {
+    font-family: var(--mono);
+    font-size: 9px;
+    padding: 2px 6px;
+    border-radius: 2px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+
+  .diff-easy { background: rgba(0,230,118,0.15); color: var(--green); }
+  .diff-medium { background: rgba(255,214,0,0.15); color: var(--yellow); }
+  .diff-hard { background: rgba(255,23,68,0.15); color: var(--red); }
+
+  .task-tab-desc {
+    font-size: 11px;
+    color: var(--muted);
+    line-height: 1.4;
+  }
+
+  /* Controls */
+  .controls {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .btn {
+    font-family: var(--display);
+    font-weight: 700;
+    font-size: 14px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    padding: 12px 20px;
+    border: 1px solid;
+    border-radius: 3px;
+    cursor: pointer;
+    transition: all 0.15s;
+    width: 100%;
+  }
+
+  .btn-primary {
+    background: var(--green);
+    border-color: var(--green);
+    color: #000;
+  }
+
+  .btn-primary:hover { background: #00ff84; box-shadow: 0 0 20px rgba(0,230,118,0.4); }
+  .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .btn-secondary {
+    background: transparent;
+    border-color: var(--border2);
+    color: var(--muted);
+  }
+
+  .btn-secondary:hover { border-color: var(--cyan); color: var(--cyan); }
+
+  .btn-ev {
+    background: var(--red-dim);
+    border-color: var(--red);
+    color: var(--red);
+    animation: ev-pulse 1.5s infinite;
+  }
+
+  @keyframes ev-pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(255,23,68,0); }
+    50% { box-shadow: 0 0 12px rgba(255,23,68,0.4); }
+  }
+
+  /* Metrics */
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .metric-card {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 12px;
+  }
+
+  .metric-label {
+    font-family: var(--mono);
+    font-size: 9px;
+    color: var(--muted);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+
+  .metric-value {
+    font-family: var(--display);
+    font-weight: 700;
+    font-size: 22px;
+    line-height: 1;
+  }
+
+  .metric-value.good { color: var(--green); }
+  .metric-value.warn { color: var(--yellow); }
+  .metric-value.bad { color: var(--red); }
+  .metric-value.neutral { color: var(--white); }
+  .metric-value.ev { color: var(--ev-color); }
+
+  /* Score bar */
+  .score-display {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 16px;
+  }
+
+  .score-number {
+    font-family: var(--display);
+    font-weight: 900;
+    font-size: 48px;
+    line-height: 1;
+    color: var(--green);
+    letter-spacing: -1px;
+  }
+
+  .score-bar {
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    margin-top: 10px;
+    overflow: hidden;
+  }
+
+  .score-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--green), var(--cyan));
+    border-radius: 2px;
+    transition: width 0.5s;
+  }
+
+  /* ── CENTER: INTERSECTION VIZ ───────────────────────────── */
+  .center-panel {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    padding: 32px;
+    gap: 24px;
+    background: var(--bg);
+  }
+
+  .intersection-wrapper {
+    position: relative;
+    width: 480px;
+    height: 480px;
+  }
+
+  .intersection-svg {
+    width: 100%;
+    height: 100%;
+  }
+
+  /* EV Alert Banner */
+  .ev-alert {
+    display: none;
+    width: 100%;
+    max-width: 480px;
+    background: var(--red-dim);
+    border: 1px solid var(--red);
+    border-radius: 4px;
+    padding: 12px 20px;
+    font-family: var(--display);
+    font-weight: 700;
+    font-size: 16px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--red);
+    text-align: center;
+    animation: ev-pulse 1s infinite;
+  }
+
+  .ev-alert.active { display: block; }
+
+  /* Time bar */
+  .time-bar-wrap {
+    width: 100%;
+    max-width: 480px;
+  }
+
+  .time-bar-header {
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+
+  .time-bar {
+    height: 6px;
+    background: var(--border);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+
+  .time-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--cyan), var(--green));
+    border-radius: 3px;
+    transition: width 0.3s;
+  }
+
+  /* Manual action panel */
+  .action-panel {
+    width: 100%;
+    max-width: 480px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 16px 20px;
+  }
+
+  .action-panel .section-label { margin-bottom: 12px; }
+
+  .action-row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+
+  .lane-btn {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 1px;
+    padding: 8px 16px;
+    border: 1px solid var(--border2);
+    border-radius: 3px;
+    background: var(--bg3);
+    color: var(--white);
+    cursor: pointer;
+    transition: all 0.1s;
+    text-transform: uppercase;
+  }
+
+  .lane-btn:hover { border-color: var(--cyan); color: var(--cyan); }
+  .lane-btn.active-green { border-color: var(--green); color: var(--green); background: var(--green-dim); }
+
+  .hold-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .hold-row input[type=range] {
+    flex: 1;
+    accent-color: var(--amber);
+    height: 4px;
+  }
+
+  .hold-val {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--amber);
+    min-width: 40px;
+    text-align: right;
+  }
+
+  /* ── RIGHT PANEL ─────────────────────────────────────────── */
+  .right-panel {
+    border-left: 1px solid var(--border);
+    background: var(--panel);
+    overflow-y: auto;
+  }
+
+  /* Reward feed */
+  .reward-feed {
+    max-height: 300px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .reward-entry {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 6px 8px;
+    border-radius: 2px;
+    border-left: 2px solid transparent;
+    background: var(--bg3);
+  }
+
+  .reward-entry.pos { border-left-color: var(--green); color: var(--green); }
+  .reward-entry.neg { border-left-color: var(--red); color: var(--red); }
+  .reward-entry.neutral { border-left-color: var(--muted); color: var(--muted); }
+
+  .reward-step { opacity: 0.5; font-size: 10px; }
+
+  /* Lane queue visualizer */
+  .queue-vis {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .queue-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .queue-lane-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+    width: 50px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+
+  .queue-signal {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    transition: background 0.3s;
+  }
+
+  .queue-signal.green { background: var(--green); box-shadow: 0 0 8px var(--green); }
+  .queue-signal.red { background: var(--red); }
+  .queue-signal.yellow { background: var(--yellow); }
+
+  .queue-bar-wrap {
+    flex: 1;
+    height: 14px;
+    background: var(--bg3);
+    border-radius: 2px;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .queue-bar-fill {
+    height: 100%;
+    border-radius: 2px;
+    transition: width 0.3s;
+    background: var(--cyan);
+  }
+
+  .queue-bar-fill.ev-lane { background: var(--ev-color); }
+
+  .queue-count {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    width: 20px;
+    text-align: right;
+  }
+
+  /* Reward breakdown */
+  .breakdown-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .breakdown-item {
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 5px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .breakdown-item:last-child { border: none; }
+  .breakdown-key { color: var(--muted); }
+  .breakdown-val.pos { color: var(--green); }
+  .breakdown-val.neg { color: var(--red); }
+  .breakdown-val.zero { color: var(--muted); }
+
+  /* Log terminal */
+  .log-terminal {
+    font-family: var(--mono);
+    font-size: 10px;
+    background: #050809;
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 12px;
+    max-height: 200px;
+    overflow-y: auto;
+    line-height: 1.7;
+  }
+
+  .log-line { color: var(--muted); }
+  .log-line.ev { color: var(--ev-color); }
+  .log-line.good { color: var(--green); }
+  .log-line.bad { color: var(--red); }
+
+  /* scrollbar */
+  ::-webkit-scrollbar { width: 4px; height: 4px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+  /* Responsive */
+  @media (max-width: 1100px) {
+    .layout { grid-template-columns: 280px 1fr; }
+    .right-panel { display: none; }
+  }
+
+  /* EV approaching animation */
+  @keyframes approach {
+    0% { transform: translateY(-8px); opacity: 0; }
+    100% { transform: translateY(0); opacity: 1; }
+  }
+
+  .ev-vehicle { animation: approach 0.4s ease-out; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-mark">
+      <div class="logo-ring"></div>
+      <div class="logo-inner"></div>
+    </div>
+    <div class="logo-text">
+      <h1>GreenWave</h1>
+      <p>Emergency Intersection Priority — OpenEnv v1.0</p>
+    </div>
+  </div>
+  <div class="header-status">
+    <div class="status-chip">
+      <div class="dot" id="api-dot"></div>
+      <span id="api-status">CONNECTING</span>
+    </div>
+    <div class="status-chip">
+      <div class="dot" style="background: var(--cyan); animation: none;"></div>
+      <span id="session-label">NO SESSION</span>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+
+  <!-- LEFT PANEL -->
+  <div class="left-panel">
+
+    <div class="panel-section">
+      <div class="section-label">Select Task</div>
+      <div class="task-tabs">
+        <div class="task-tab active" data-task="task_1" onclick="selectTask('task_1')">
+          <div class="task-tab-header">
+            <span class="task-tab-name">Task 1</span>
+            <span class="diff-badge diff-easy">Easy</span>
+          </div>
+          <div class="task-tab-desc">Single ambulance from NORTH. Basic preemption.</div>
+        </div>
+        <div class="task-tab" data-task="task_2" onclick="selectTask('task_2')">
+          <div class="task-tab-header">
+            <span class="task-tab-name">Task 2</span>
+            <span class="diff-badge diff-medium">Medium</span>
+          </div>
+          <div class="task-tab-desc">Two EVs opposing directions, heavy traffic.</div>
+        </div>
+        <div class="task-tab" data-task="task_3" onclick="selectTask('task_3')">
+          <div class="task-tab-header">
+            <span class="task-tab-name">Task 3</span>
+            <span class="diff-badge diff-hard">Hard</span>
+          </div>
+          <div class="task-tab-desc">Rush hour — 3 EVs cascading, gridlock risk.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <div class="section-label">Session Control</div>
+      <div class="controls">
+        <button class="btn btn-primary" onclick="startEpisode()" id="start-btn">
+          ▶ START EPISODE
+        </button>
+        <button class="btn btn-secondary" onclick="gradeEpisode()" id="grade-btn" disabled>
+          ⬡ GRADE EPISODE
+        </button>
+        <button class="btn btn-secondary" onclick="toggleAutoplay()" id="auto-btn">
+          ⟳ AUTOPLAY OFF
+        </button>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <div class="section-label">Live Metrics</div>
+      <div class="metrics-grid">
+        <div class="metric-card">
+          <div class="metric-label">Step</div>
+          <div class="metric-value neutral" id="m-step">—</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Sim Time</div>
+          <div class="metric-value neutral" id="m-time">—</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">EV Crossings</div>
+          <div class="metric-value good" id="m-ev-cross">0</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">EV Stops</div>
+          <div class="metric-value ev" id="m-ev-stop">0</div>
+        </div>
+        <div class="metric-card" style="grid-column: span 2;">
+          <div class="metric-label">Cumulative Reward</div>
+          <div class="metric-value neutral" id="m-cum-r">—</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel-section" style="flex: 1;">
+      <div class="section-label">Episode Score</div>
+      <div class="score-display">
+        <div class="score-number" id="score-num">—</div>
+        <div style="font-family: var(--mono); font-size: 10px; color: var(--muted); margin-top: 4px;" id="score-status">Run an episode to score</div>
+        <div class="score-bar">
+          <div class="score-fill" id="score-fill" style="width: 0%"></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- CENTER -->
+  <div class="center-panel">
+
+    <div class="ev-alert" id="ev-alert">🚨 EMERGENCY VEHICLE DETECTED 🚨</div>
+
+    <div class="intersection-wrapper">
+      <svg class="intersection-svg" viewBox="0 0 480 480" xmlns="http://www.w3.org/2000/svg" id="intersection-svg">
+        <defs>
+          <filter id="glow-green">
+            <feGaussianBlur stdDeviation="4" result="coloredBlur"/>
+            <feMerge><feMergeNode in="coloredBlur"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+          <filter id="glow-red">
+            <feGaussianBlur stdDeviation="3" result="coloredBlur"/>
+            <feMerge><feMergeNode in="coloredBlur"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+          <filter id="glow-ev">
+            <feGaussianBlur stdDeviation="6" result="coloredBlur"/>
+            <feMerge><feMergeNode in="coloredBlur"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+          <pattern id="road-lines" width="40" height="20" patternUnits="userSpaceOnUse">
+            <rect width="40" height="20" fill="none"/>
+            <rect x="14" y="8" width="12" height="4" rx="1" fill="rgba(255,255,255,0.08)"/>
+          </pattern>
+        </defs>
+
+        <!-- Background -->
+        <rect width="480" height="480" fill="#0a0f14"/>
+
+        <!-- City blocks (corners) -->
+        <rect x="0" y="0" width="180" height="180" fill="#0d1318"/>
+        <rect x="300" y="0" width="180" height="180" fill="#0d1318"/>
+        <rect x="0" y="300" width="180" height="480" fill="#0d1318"/>
+        <rect x="300" y="300" width="180" height="480" fill="#0d1318"/>
+
+        <!-- Corner grid lines (buildings) -->
+        <line x1="0" y1="60" x2="180" y2="60" stroke="#131c22" stroke-width="1"/>
+        <line x1="0" y1="120" x2="180" y2="120" stroke="#131c22" stroke-width="1"/>
+        <line x1="60" y1="0" x2="60" y2="180" stroke="#131c22" stroke-width="1"/>
+        <line x1="120" y1="0" x2="120" y2="180" stroke="#131c22" stroke-width="1"/>
+
+        <line x1="300" y1="60" x2="480" y2="60" stroke="#131c22" stroke-width="1"/>
+        <line x1="300" y1="120" x2="480" y2="120" stroke="#131c22" stroke-width="1"/>
+        <line x1="360" y1="0" x2="360" y2="180" stroke="#131c22" stroke-width="1"/>
+        <line x1="420" y1="0" x2="420" y2="180" stroke="#131c22" stroke-width="1"/>
+
+        <line x1="0" y1="360" x2="180" y2="360" stroke="#131c22" stroke-width="1"/>
+        <line x1="0" y1="420" x2="180" y2="420" stroke="#131c22" stroke-width="1"/>
+        <line x1="60" y1="300" x2="60" y2="480" stroke="#131c22" stroke-width="1"/>
+        <line x1="120" y1="300" x2="120" y2="480" stroke="#131c22" stroke-width="1"/>
+
+        <line x1="300" y1="360" x2="480" y2="360" stroke="#131c22" stroke-width="1"/>
+        <line x1="300" y1="420" x2="480" y2="420" stroke="#131c22" stroke-width="1"/>
+        <line x1="360" y1="300" x2="360" y2="480" stroke="#131c22" stroke-width="1"/>
+        <line x1="420" y1="300" x2="420" y2="480" stroke="#131c22" stroke-width="1"/>
+
+        <!-- Roads -->
+        <!-- Vertical road -->
+        <rect x="180" y="0" width="120" height="480" fill="#111820"/>
+        <!-- Horizontal road -->
+        <rect x="0" y="180" width="480" height="120" fill="#111820"/>
+
+        <!-- Road markings -->
+        <rect x="180" y="0" width="120" height="480" fill="url(#road-lines)" opacity="0.5"/>
+        <rect x="0" y="180" width="480" height="120" fill="url(#road-lines)" opacity="0.5"/>
+
+        <!-- Center line - vertical -->
+        <line x1="240" y1="0" x2="240" y2="175" stroke="#1e2d38" stroke-width="1.5" stroke-dasharray="12,8"/>
+        <line x1="240" y1="305" x2="240" y2="480" stroke="#1e2d38" stroke-width="1.5" stroke-dasharray="12,8"/>
+
+        <!-- Center line - horizontal -->
+        <line x1="0" y1="240" x2="175" y2="240" stroke="#1e2d38" stroke-width="1.5" stroke-dasharray="12,8"/>
+        <line x1="305" y1="240" x2="480" y2="240" stroke="#1e2d38" stroke-width="1.5" stroke-dasharray="12,8"/>
+
+        <!-- Intersection box -->
+        <rect x="180" y="180" width="120" height="120" fill="#0f1a22" stroke="#1e2d38" stroke-width="1"/>
+
+        <!-- Crosswalk stripes -->
+        <g opacity="0.2">
+          <!-- North crosswalk -->
+          <rect x="183" y="173" width="8" height="14" fill="white" rx="1"/>
+          <rect x="197" y="173" width="8" height="14" fill="white" rx="1"/>
+          <rect x="211" y="173" width="8" height="14" fill="white" rx="1"/>
+          <rect x="225" y="173" width="8" height="14" fill="white" rx="1"/>
+          <rect x="239" y="173" width="8" height="14" fill="white" rx="1"/>
+          <rect x="253" y="173" width="8" height="14" fill="white" rx="1"/>
+          <rect x="267" y="173" width="8" height="14" fill="white" rx="1"/>
+          <rect x="281" y="173" width="8" height="14" fill="white" rx="1"/>
+          <!-- South crosswalk -->
+          <rect x="183" y="293" width="8" height="14" fill="white" rx="1"/>
+          <rect x="197" y="293" width="8" height="14" fill="white" rx="1"/>
+          <rect x="211" y="293" width="8" height="14" fill="white" rx="1"/>
+          <rect x="225" y="293" width="8" height="14" fill="white" rx="1"/>
+          <rect x="239" y="293" width="8" height="14" fill="white" rx="1"/>
+          <rect x="253" y="293" width="8" height="14" fill="white" rx="1"/>
+          <rect x="267" y="293" width="8" height="14" fill="white" rx="1"/>
+          <rect x="281" y="293" width="8" height="14" fill="white" rx="1"/>
+          <!-- West crosswalk -->
+          <rect x="173" y="183" width="14" height="8" fill="white" rx="1"/>
+          <rect x="173" y="197" width="14" height="8" fill="white" rx="1"/>
+          <rect x="173" y="211" width="14" height="8" fill="white" rx="1"/>
+          <rect x="173" y="225" width="14" height="8" fill="white" rx="1"/>
+          <rect x="173" y="239" width="14" height="8" fill="white" rx="1"/>
+          <rect x="173" y="253" width="14" height="8" fill="white" rx="1"/>
+          <rect x="173" y="267" width="14" height="8" fill="white" rx="1"/>
+          <rect x="173" y="281" width="14" height="8" fill="white" rx="1"/>
+          <!-- East crosswalk -->
+          <rect x="293" y="183" width="14" height="8" fill="white" rx="1"/>
+          <rect x="293" y="197" width="14" height="8" fill="white" rx="1"/>
+          <rect x="293" y="211" width="14" height="8" fill="white" rx="1"/>
+          <rect x="293" y="225" width="14" height="8" fill="white" rx="1"/>
+          <rect x="293" y="239" width="14" height="8" fill="white" rx="1"/>
+          <rect x="293" y="253" width="14" height="8" fill="white" rx="1"/>
+          <rect x="293" y="267" width="14" height="8" fill="white" rx="1"/>
+          <rect x="293" y="281" width="14" height="8" fill="white" rx="1"/>
+        </g>
+
+        <!-- Traffic lights (boxes) -->
+        <!-- NORTH light (controls traffic going south into intersection) -->
+        <rect id="tl-north-box" x="158" y="155" width="16" height="26" rx="3" fill="#0d1318" stroke="#243544" stroke-width="1"/>
+        <circle id="tl-north" cx="166" cy="163" r="5" fill="#2a0a0a"/>
+        <circle cx="166" cy="175" r="5" fill="#2a2a00"/>
+
+        <!-- SOUTH light -->
+        <rect id="tl-south-box" x="306" y="299" width="16" height="26" rx="3" fill="#0d1318" stroke="#243544" stroke-width="1"/>
+        <circle id="tl-south" cx="314" cy="307" r="5" fill="#2a0a0a"/>
+        <circle cx="314" cy="319" r="5" fill="#2a2a00"/>
+
+        <!-- EAST light -->
+        <rect id="tl-east-box" x="299" y="158" width="26" height="16" rx="3" fill="#0d1318" stroke="#243544" stroke-width="1"/>
+        <circle id="tl-east" cx="307" cy="166" r="5" fill="#2a0a0a"/>
+        <circle cx="319" cy="166" r="5" fill="#2a2a00"/>
+
+        <!-- WEST light -->
+        <rect id="tl-west-box" x="155" y="306" width="26" height="16" rx="3" fill="#0d1318" stroke="#243544" stroke-width="1"/>
+        <circle id="tl-west" cx="163" cy="314" r="5" fill="#2a0a0a"/>
+        <circle cx="175" cy="314" r="5" fill="#2a2a00"/>
+
+        <!-- Direction labels -->
+        <text x="240" y="22" text-anchor="middle" font-family="'Share Tech Mono', monospace" font-size="11" fill="#4a6070" letter-spacing="2">NORTH</text>
+        <text x="240" y="468" text-anchor="middle" font-family="'Share Tech Mono', monospace" font-size="11" fill="#4a6070" letter-spacing="2">SOUTH</text>
+        <text x="14" y="244" text-anchor="middle" font-family="'Share Tech Mono', monospace" font-size="11" fill="#4a6070" letter-spacing="2" transform="rotate(-90, 14, 240)">WEST</text>
+        <text x="466" y="244" text-anchor="middle" font-family="'Share Tech Mono', monospace" font-size="11" fill="#4a6070" letter-spacing="2" transform="rotate(90, 466, 240)">EAST</text>
+
+        <!-- Queue indicators (dots representing cars) - dynamic -->
+        <g id="queue-north"></g>
+        <g id="queue-south"></g>
+        <g id="queue-east"></g>
+        <g id="queue-west"></g>
+
+        <!-- EV vehicle overlays -->
+        <g id="ev-overlays"></g>
+
+      </svg>
+    </div>
+
+    <div class="time-bar-wrap">
+      <div class="time-bar-header">
+        <span id="time-label">Episode Progress</span>
+        <span id="time-val">0 / — steps</span>
+      </div>
+      <div class="time-bar">
+        <div class="time-fill" id="time-fill" style="width: 0%"></div>
+      </div>
+    </div>
+
+    <div class="action-panel">
+      <div class="section-label">Manual Control</div>
+      <div class="action-row">
+        <button class="lane-btn" onclick="manualSwitch('NORTH')" id="btn-north">▲ NORTH</button>
+        <button class="lane-btn" onclick="manualSwitch('SOUTH')" id="btn-south">▼ SOUTH</button>
+        <button class="lane-btn" onclick="manualSwitch('EAST')" id="btn-east">▶ EAST</button>
+        <button class="lane-btn" onclick="manualSwitch('WEST')" id="btn-west">◀ WEST</button>
+      </div>
+      <div class="hold-row">
+        <span style="font-family: var(--mono); font-size: 11px; color: var(--muted);">HOLD GREEN</span>
+        <input type="range" id="hold-slider" min="5" max="60" step="5" value="15" oninput="updateHoldVal()">
+        <span class="hold-val" id="hold-val">15s</span>
+        <button class="lane-btn" onclick="manualHold()" style="min-width: 70px;">HOLD</button>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <div class="right-panel">
+
+    <div class="panel-section">
+      <div class="section-label">Lane Queues</div>
+      <div class="queue-vis">
+        <div class="queue-row">
+          <div class="queue-lane-label">North</div>
+          <div class="queue-signal green" id="qs-north"></div>
+          <div class="queue-bar-wrap">
+            <div class="queue-bar-fill" id="qb-north" style="width: 0%"></div>
+          </div>
+          <div class="queue-count" id="qc-north">0</div>
+        </div>
+        <div class="queue-row">
+          <div class="queue-lane-label">South</div>
+          <div class="queue-signal red" id="qs-south"></div>
+          <div class="queue-bar-wrap">
+            <div class="queue-bar-fill" id="qb-south" style="width: 0%"></div>
+          </div>
+          <div class="queue-count" id="qc-south">0</div>
+        </div>
+        <div class="queue-row">
+          <div class="queue-lane-label">East</div>
+          <div class="queue-signal red" id="qs-east"></div>
+          <div class="queue-bar-wrap">
+            <div class="queue-bar-fill" id="qb-east" style="width: 0%"></div>
+          </div>
+          <div class="queue-count" id="qc-east">0</div>
+        </div>
+        <div class="queue-row">
+          <div class="queue-lane-label">West</div>
+          <div class="queue-signal red" id="qs-west"></div>
+          <div class="queue-bar-wrap">
+            <div class="queue-bar-fill" id="qb-west" style="width: 0%"></div>
+          </div>
+          <div class="queue-count" id="qc-west">0</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <div class="section-label">Last Step Reward</div>
+      <div class="breakdown-list" id="reward-breakdown">
+        <div class="breakdown-item">
+          <span class="breakdown-key">—</span>
+          <span class="breakdown-val zero">—</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <div class="section-label">Reward Feed</div>
+      <div class="reward-feed" id="reward-feed"></div>
+    </div>
+
+    <div class="panel-section">
+      <div class="section-label">System Log</div>
+      <div class="log-terminal" id="log-terminal">
+        <div class="log-line">GreenWave v1.0.0 — Ready</div>
+        <div class="log-line">Select a task and press START EPISODE</div>
+      </div>
+    </div>
+
+  </div>
+
+</div>
+
+<script>
+// ── State ─────────────────────────────────────────────────────────────────────
+let sessionId = null;
+let currentTask = 'task_1';
+let done = false;
+let autoplay = false;
+let autoplayTimer = null;
+let stepCount = 0;
+let maxSteps = 60;
+let cumulativeReward = 0;
+let lastObs = null;
+
+const TASK_MAX_STEPS = { task_1: 60, task_2: 100, task_3: 120 };
+
+// ── Signal colors ─────────────────────────────────────────────────────────────
+const SIG_COLORS = {
+  GREEN:  { fill: '#00e676', shadow: 'drop-shadow(0 0 8px #00e676)' },
+  RED:    { fill: '#ff1744', shadow: 'none' },
+  YELLOW: { fill: '#ffd600', shadow: 'drop-shadow(0 0 6px #ffd600)' },
+};
+
+function updateTrafficLight(laneId, signal) {
+  const id = `tl-${laneId.toLowerCase()}`;
+  const el = document.getElementById(id);
+  if (!el) return;
+  const col = SIG_COLORS[signal] || SIG_COLORS.RED;
+  el.setAttribute('fill', col.fill);
+  el.style.filter = col.shadow;
+}
+
+// ── Queue visualizer ──────────────────────────────────────────────────────────
+function updateQueue(laneId, count, signal, hasEV) {
+  const lid = laneId.toLowerCase();
+  // Bar
+  const bar = document.getElementById(`qb-${lid}`);
+  const maxQ = 20;
+  if (bar) {
+    bar.style.width = Math.min(100, (count / maxQ) * 100) + '%';
+    bar.classList.toggle('ev-lane', hasEV);
+  }
+  // Count
+  const cnt = document.getElementById(`qc-${lid}`);
+  if (cnt) cnt.textContent = count;
+  // Signal dot
+  const sig = document.getElementById(`qs-${lid}`);
+  if (sig) {
+    sig.className = 'queue-signal ' + signal.toLowerCase();
+  }
+  // SVG dots
+  renderQueueDots(laneId, count, hasEV);
+}
+
+function renderQueueDots(laneId, count, hasEV) {
+  const g = document.getElementById(`queue-${laneId.toLowerCase()}`);
+  if (!g) return;
+  g.innerHTML = '';
+  const positions = getQueuePositions(laneId, count);
+  positions.forEach((pos, i) => {
+    const isEV = hasEV && i === 0;
+    const circle = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    circle.setAttribute('x', pos.x - 6);
+    circle.setAttribute('y', pos.y - 4);
+    circle.setAttribute('width', isEV ? 14 : 10);
+    circle.setAttribute('height', isEV ? 7 : 5);
+    circle.setAttribute('rx', '1.5');
+    circle.setAttribute('fill', isEV ? '#ff4081' : '#00e5ff');
+    circle.setAttribute('opacity', isEV ? '1' : '0.6');
+    if (isEV) circle.style.filter = 'drop-shadow(0 0 4px #ff4081)';
+    g.appendChild(circle);
+  });
+}
+
+function getQueuePositions(laneId, count) {
+  const MAX_VIS = 8;
+  const shown = Math.min(count, MAX_VIS);
+  const positions = [];
+  const gap = 18;
+  for (let i = 0; i < shown; i++) {
+    switch (laneId) {
+      case 'NORTH': positions.push({ x: 218, y: 165 - i * gap }); break;
+      case 'SOUTH': positions.push({ x: 262, y: 315 + i * gap }); break;
+      case 'EAST':  positions.push({ x: 315 + i * gap, y: 218 }); break;
+      case 'WEST':  positions.push({ x: 165 - i * gap, y: 262 }); break;
+    }
+  }
+  return positions;
+}
+
+// ── API helpers ───────────────────────────────────────────────────────────────
+async function api(path, method='GET', body=null) {
+  const opts = { method, headers: { 'Content-Type': 'application/json' } };
+  if (body) opts.body = JSON.stringify(body);
+  const res = await fetch(path, opts);
+  if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
+  return res.json();
+}
+
+// ── Health check ──────────────────────────────────────────────────────────────
+async function checkHealth() {
+  try {
+    await api('/health');
+    document.getElementById('api-dot').classList.remove('red');
+    document.getElementById('api-status').textContent = 'ONLINE';
+    log('API online', 'good');
+  } catch(e) {
+    document.getElementById('api-dot').classList.add('red');
+    document.getElementById('api-status').textContent = 'OFFLINE';
+    log('API offline: ' + e.message, 'bad');
+  }
+}
+
+// ── Task selector ─────────────────────────────────────────────────────────────
+function selectTask(taskId) {
+  currentTask = taskId;
+  maxSteps = TASK_MAX_STEPS[taskId];
+  document.querySelectorAll('.task-tab').forEach(t => {
+    t.classList.toggle('active', t.dataset.task === taskId);
+  });
+  log(`Selected ${taskId}`, '');
+}
+
+// ── Episode control ───────────────────────────────────────────────────────────
+async function startEpisode() {
+  stopAutoplay();
+  try {
+    const data = await api('/reset', 'POST', { task_id: currentTask, seed: Date.now() % 10000 });
+    sessionId = data.session_id;
+    done = false;
+    stepCount = 0;
+    cumulativeReward = 0;
+    maxSteps = TASK_MAX_STEPS[currentTask];
+    document.getElementById('grade-btn').disabled = false;
+    document.getElementById('score-num').textContent = '—';
+    document.getElementById('score-fill').style.width = '0%';
+    document.getElementById('score-status').textContent = 'Episode in progress';
+    document.getElementById('session-label').textContent = sessionId.substring(0, 8) + '...';
+    document.getElementById('reward-feed').innerHTML = '';
+    updateFromObs(data.observation);
+    log(`Episode started — ${data.task_description}`, 'good');
+  } catch(e) {
+    log('Start failed: ' + e.message, 'bad');
+  }
+}
+
+async function takeStep(action) {
+  if (!sessionId || done) return;
+  try {
+    const data = await api('/step', 'POST', { session_id: sessionId, action });
+    done = data.done;
+    stepCount = data.observation.time_step;
+    cumulativeReward += data.reward.total;
+    updateFromObs(data.observation);
+    updateRewardBreakdown(data.reward);
+    addRewardFeed(stepCount, data.reward.total, action);
+    document.getElementById('m-cum-r').textContent = cumulativeReward.toFixed(1);
+    document.getElementById('m-cum-r').className = 'metric-value ' + (cumulativeReward >= 0 ? 'good' : 'bad');
+    if (done) {
+      log('Episode complete!', 'good');
+      stopAutoplay();
+    }
+    return data;
+  } catch(e) {
+    log('Step failed: ' + e.message, 'bad');
+  }
+}
+
+async function gradeEpisode() {
+  if (!sessionId) return;
+  try {
+    const data = await api(`/grade/${sessionId}`, 'POST');
+    const result = data.result;
+    const score = result.score;
+    document.getElementById('score-num').textContent = (score * 100).toFixed(0) + '%';
+    document.getElementById('score-fill').style.width = (score * 100) + '%';
+    document.getElementById('score-status').textContent = result.passed ? '✅ PASSED' : '❌ Below threshold';
+    document.getElementById('score-num').style.color = score >= 0.5 ? 'var(--green)' : (score >= 0.3 ? 'var(--yellow)' : 'var(--red)');
+    log(`GRADE: ${(score*100).toFixed(1)}% — EV crossings: ${result.metrics.ev_crossings}, stops: ${result.metrics.ev_stops}`, score >= 0.5 ? 'good' : 'bad');
+  } catch(e) {
+    log('Grade failed: ' + e.message, 'bad');
+  }
+}
+
+// ── Observation rendering ─────────────────────────────────────────────────────
+function updateFromObs(obs) {
+  lastObs = obs;
+  const lanes = obs.lanes;
+  let anyEV = false;
+  let evLanes = [];
+
+  ['NORTH', 'SOUTH', 'EAST', 'WEST'].forEach(lid => {
+    const lane = lanes[lid];
+    if (!lane) return;
+    updateTrafficLight(lid, lane.signal);
+    const hasEV = lane.ev_detected;
+    if (hasEV) { anyEV = true; evLanes.push(lid); }
+    updateQueue(lid, lane.queue_length, lane.signal, hasEV);
+
+    // Highlight lane button
+    const btn = document.getElementById(`btn-${lid.toLowerCase()}`);
+    if (btn) {
+      btn.classList.toggle('active-green', lane.signal === 'GREEN');
+    }
+  });
+
+  // EV alert
+  const alertEl = document.getElementById('ev-alert');
+  if (anyEV) {
+    alertEl.classList.add('active');
+    alertEl.textContent = `🚨 EV APPROACHING: ${evLanes.join(', ')} 🚨`;
+  } else {
+    alertEl.classList.remove('active');
+  }
+
+  // Metrics
+  document.getElementById('m-step').textContent = obs.time_step;
+  document.getElementById('m-time').textContent = obs.episode_time_s + 's';
+  document.getElementById('m-ev-cross').textContent = obs.total_ev_crossings;
+  document.getElementById('m-ev-stop').textContent = obs.total_ev_stops;
+  document.getElementById('m-ev-stop').className = 'metric-value ' + (obs.total_ev_stops > 0 ? 'bad' : 'ev');
+
+  // Time bar
+  const pct = (obs.time_step / maxSteps) * 100;
+  document.getElementById('time-fill').style.width = Math.min(100, pct) + '%';
+  document.getElementById('time-val').textContent = `${obs.time_step} / ${maxSteps} steps`;
+}
+
+function updateRewardBreakdown(reward) {
+  const items = [
+    { key: 'ev_moving_bonus', label: 'EV Moving' },
+    { key: 'ev_stopped_penalty', label: 'EV Stopped' },
+    { key: 'standard_wait_penalty', label: 'Std Wait Penalty' },
+    { key: 'ev_crossing_bonus', label: 'EV Crossing' },
+    { key: 'gridlock_penalty', label: 'Gridlock' },
+    { key: 'total', label: 'TOTAL' },
+  ];
+  const html = items.map(({ key, label }) => {
+    const val = reward[key] || 0;
+    const cls = val > 0 ? 'pos' : (val < 0 ? 'neg' : 'zero');
+    const sign = val > 0 ? '+' : '';
+    return `<div class="breakdown-item">
+      <span class="breakdown-key">${label}</span>
+      <span class="breakdown-val ${cls}">${sign}${val.toFixed(1)}</span>
+    </div>`;
+  }).join('');
+  document.getElementById('reward-breakdown').innerHTML = html;
+}
+
+function addRewardFeed(step, total, action) {
+  const feed = document.getElementById('reward-feed');
+  const cls = total > 0 ? 'pos' : (total < 0 ? 'neg' : 'neutral');
+  const sign = total > 0 ? '+' : '';
+  const actionStr = action.action_type === 'switch_signal' ? `→${action.lane_id}` : `hold ${action.duration}s`;
+  const entry = document.createElement('div');
+  entry.className = `reward-entry ${cls}`;
+  entry.innerHTML = `<span class="reward-step">S${step} ${actionStr}</span><span>${sign}${total.toFixed(1)}</span>`;
+  feed.insertBefore(entry, feed.firstChild);
+  while (feed.children.length > 30) feed.removeChild(feed.lastChild);
+}
+
+// ── Manual controls ───────────────────────────────────────────────────────────
+function manualSwitch(lane) {
+  takeStep({ action_type: 'switch_signal', lane_id: lane });
+  log(`→ switch_signal(${lane})`, '');
+}
+
+function manualHold() {
+  const dur = parseInt(document.getElementById('hold-slider').value);
+  takeStep({ action_type: 'hold_green', duration: dur });
+  log(`→ hold_green(${dur}s)`, '');
+}
+
+function updateHoldVal() {
+  const v = document.getElementById('hold-slider').value;
+  document.getElementById('hold-val').textContent = v + 's';
+}
+
+// ── Autoplay (smart heuristic agent) ─────────────────────────────────────────
+function getHeuristicAction(obs) {
+  if (!obs) return { action_type: 'hold_green', duration: 10 };
+  const lanes = obs.lanes;
+
+  // Priority 1: EV approaching — switch to that lane immediately
+  for (const lid of ['NORTH', 'SOUTH', 'EAST', 'WEST']) {
+    const lane = lanes[lid];
+    if (lane && lane.ev_detected && lane.ev_distance_m && lane.ev_distance_m < 200) {
+      if (lane.signal !== 'GREEN') {
+        return { action_type: 'switch_signal', lane_id: lid };
+      } else {
+        return { action_type: 'hold_green', duration: 20 };
+      }
+    }
+  }
+
+  // Priority 2: Longest queue
+  let maxQ = -1, maxLane = null;
+  for (const lid of ['NORTH', 'SOUTH', 'EAST', 'WEST']) {
+    const lane = lanes[lid];
+    if (lane && lane.queue_length > maxQ) { maxQ = lane.queue_length; maxLane = lid; }
+  }
+
+  if (maxLane && lanes[maxLane].signal !== 'GREEN') {
+    return { action_type: 'switch_signal', lane_id: maxLane };
+  }
+  return { action_type: 'hold_green', duration: 10 };
+}
+
+async function autoStep() {
+  if (!sessionId || done) { stopAutoplay(); return; }
+  const action = getHeuristicAction(lastObs);
+  await takeStep(action);
+  if (!done && autoplay) {
+    autoplayTimer = setTimeout(autoStep, 600);
+  }
+}
+
+function toggleAutoplay() {
+  autoplay = !autoplay;
+  const btn = document.getElementById('auto-btn');
+  if (autoplay) {
+    btn.textContent = '⏸ AUTOPLAY ON';
+    btn.style.borderColor = 'var(--green)';
+    btn.style.color = 'var(--green)';
+    if (sessionId && !done) autoStep();
+    else log('Start an episode first', 'bad');
+  } else {
+    stopAutoplay();
+  }
+}
+
+function stopAutoplay() {
+  autoplay = false;
+  clearTimeout(autoplayTimer);
+  const btn = document.getElementById('auto-btn');
+  btn.textContent = '⟳ AUTOPLAY OFF';
+  btn.style.borderColor = '';
+  btn.style.color = '';
+}
+
+// ── Logger ────────────────────────────────────────────────────────────────────
+function log(msg, type='') {
+  const term = document.getElementById('log-terminal');
+  const div = document.createElement('div');
+  div.className = 'log-line ' + type;
+  div.textContent = `> ${msg}`;
+  term.insertBefore(div, term.firstChild);
+  while (term.children.length > 40) term.removeChild(term.lastChild);
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+checkHealth();
+</script>
+
+</body>
+</html>

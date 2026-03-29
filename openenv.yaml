@@ -1,0 +1,97 @@
+name: greenwave
+version: "1.0.0"
+description: >
+  GreenWave is an emergency vehicle priority intersection environment.
+  An AI agent manages a 4-way signalized intersection, dynamically
+  preempting traffic signals to clear the path for ambulances and fire
+  trucks while keeping aggregate commuter wait times below acceptable
+  thresholds. The environment models realistic vehicle spawning, signal
+  transition physics (yellow phases), EV approach detection at 200m,
+  and multi-EV cascading scenarios.
+
+domain: traffic_management
+tags:
+  - emergency-vehicles
+  - traffic-signals
+  - real-world
+  - multi-agent-ready
+  - openenv
+
+tasks:
+  - id: task_1
+    difficulty: easy
+    description: "Single ambulance from NORTH. Preempt signal before EV reaches intersection."
+    max_steps: 60
+    pass_threshold: 0.5
+
+  - id: task_2
+    difficulty: medium
+    description: "Two EVs from opposing directions under heavy traffic. Coordinate preemptions."
+    max_steps: 100
+    pass_threshold: 0.5
+
+  - id: task_3
+    difficulty: hard
+    description: "Rush hour — 3 EVs cascading from all directions. Prevent gridlock."
+    max_steps: 120
+    pass_threshold: 0.5
+
+observation_space:
+  type: structured
+  description: "Per-lane queue lengths, EV detection flags, signal states, timing metrics"
+
+action_space:
+  type: discrete_parameterized
+  actions:
+    - switch_signal(lane_id: NORTH|SOUTH|EAST|WEST)
+    - hold_green(duration: int[1,60])
+
+reward:
+  type: shaped
+  components:
+    - "+10 per second EV is moving through intersection"
+    - "-50 each time an EV is forced to stop"
+    - "-1 per 10 seconds a standard vehicle waits"
+    - "+100 when an EV successfully crosses"
+    - "-200 if total gridlock detected"
+
+sim_step_seconds: 5
+episode_step_limit: 120
+
+endpoints:
+  reset: POST /reset
+  step: POST /step
+  state: GET /state/{session_id}
+  grade: POST /grade/{session_id}
+  tasks: GET /tasks
+  health: GET /health
+
+baseline:
+  script: inference.py
+  model_env_var: MODEL_NAME
+  api_base_env_var: API_BASE_URL
+  token_env_var: HF_TOKEN
+
+env_vars:
+  API_BASE_URL:
+    description: "The API endpoint for the LLM (OpenAI-compatible)"
+    example: "https://api-inference.huggingface.co/v1"
+    required: true
+  MODEL_NAME:
+    description: "The model identifier to use for inference"
+    example: "Qwen/Qwen2.5-72B-Instruct"
+    required: true
+  HF_TOKEN:
+    description: "Your Hugging Face API key (also accepted as OPENAI_API_KEY)"
+    required: true
+  ENV_HOST:
+    description: "GreenWave server URL for inference script"
+    example: "https://your-username-greenwave.hf.space"
+    required: false
+    default: "http://localhost:7860"
+
+authors:
+  - name: GreenWave Team
+    contact: greenwave@openenv.dev
+
+license: MIT
